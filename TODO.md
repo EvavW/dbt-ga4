@@ -1,5 +1,5 @@
 
-> **Note (Inquirer fork):** this is the upstream Velir backlog from around 2022 and isn't maintained for the fork. Fork-specific follow-ups are under "Fork notes" in `README.md`.
+> Upstream Velir backlog. Not maintained in this fork.
 
 # TODO
 
