@@ -1,4 +1,6 @@
 
+> **Note (Inquirer fork):** this is the upstream Velir backlog from around 2022 and isn't maintained for the fork. Fork-specific follow-ups are under "Fork notes" in `README.md`.
+
 # TODO
 
 - It may be overly expensive to scan ALL events looking for first/last occurances of user's event parameters. We can move data from 1st & last session into a new table and scan that table instead. 

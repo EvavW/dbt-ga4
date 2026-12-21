@@ -1,3 +1,67 @@
+# Fork notes (Philadelphia Inquirer)
+
+> This repository is the Philadelphia Inquirer's fork of [Velir/dbt-ga4](https://github.com/Velir/dbt-ga4). Below this section the README is upstream's and unchanged. The install instructions further down point at Velir's package and **do not describe how the Inquirer uses this fork**.
+
+For how this package fits into the Inquirer platform, see [The Inquirer Data Platform](https://github.com/phillymedia/data-engineering-handbook/blob/main/handbook/technology/data-platform.md).
+
+### Why the fork exists
+The fork makes the package compatible with **dbt Fusion**. Upstream 6.1.0 doesn't parse under Fusion. The changes on `support-fusion` (October 2025) are:
+- `{% set x = x.append(...) %}` becomes `{% do x.append(...) %}` in the incremental models: base events, users and pseudonymous users, sessions daily, `fct_ga4__pages`, conversions and traffic sources.
+- Test `severity` moves into a `config:` block (`stg_ga4__event_page_view.yml`).
+- A fixture fix in `stg_ga4__events.yml`.
+- Velir's test-harness changes (`definitions.py`, `pyproject.toml` / `uv.lock`) and CI workflow changes were merged in from upstream.
+
+`support-fusion` has had Velir `main` merged into it twice: in December 2025 and in January 2026, the second time by a Velir maintainer.
+<!-- TODO(handoff): Link the upstream Velir PR for support-fusion and its status. What must happen before it is released upstream so the Inquirer can return to the hub package `Velir/ga4`? Who is the Velir contact? -->
+
+### How inquirer-dbt uses it
+- `inquirer-dbt/packages.yml` pins `git: https://github.com/EvavW/dbt-ga4.git`, `revision: support-fusion`. That is a **branch, not a tag**. `package-lock.yml` records the actual commit (6fe41b2 at the time of writing).
+- `dbt deps --upgrade` in inquirer-dbt pulls the **branch tip**, which may include fork commits that aren't in the lock yet. For example, efdfc43 removes `models/staging/stg_ga4__events.yml`. This is intentional: under Fusion that file clashed with inquirer-dbt's `models/ga4/velir_override/stg_ga4__events.yml`, which defines the same model. It is safe to pull in.
+- inquirer-dbt also overrides and disables parts of this package:
+  - `dispatch` in its `dbt_project.yml` puts `inquirer_dbt` first for `ga4` macros. As of Dec 2026 this changes nothing, because inquirer-dbt overrides none of the 9 macros the package dispatches. inquirer-dbt's `include_client_key` is called directly by its copy of `stg_ga4__events`.
+  - `models/ga4/velir_override/` holds copies of package models.
+  - Package models and tests are turned off with `+enabled: false` in `dbt_project.yml`.
+  - See `inquirer-dbt/models/ga4/velir_override/README.md`.
+
+**Ownership decision (Dec 2026):** the fork is being transferred from the personal `EvavW` account to the **`phillymedia` org** (`phillymedia/dbt-ga4`). After the transfer:
+1. Change `git:` in `inquirer-dbt/packages.yml` to `https://github.com/phillymedia/dbt-ga4.git`, pinned to a tag (see "Releasing" below).
+2. Run `dbt deps` and commit `package-lock.yml`.
+3. Add the repo to `inq-warehouse-terraform/github-imports.tf` so its settings and branch protection are managed like the other repos.
+
+GitHub redirects the old URL, but don't rely on the redirect.
+
+### Branches
+| Branch | Purpose |
+|---|---|
+| `support-fusion` | **Consumed by inquirer-dbt.** Fusion compatibility, plus upstream merges. |
+| `main` | Tracks Velir `main` up to Jan 2025, plus efdfc43 (removes `stg_ga4__events.yml`). |
+| `support-fusion-dev` | Experiments that disable user and client-key tests. Never merged. |
+| `inq-dev`, `client-key-macro` | Adds an `include_client_key` macro and refactors `stg_ga4__events` / `stg_ga4__client_keys` to use it. Never merged; inquirer-dbt has its own `macros/include_client_key.sql`. |
+| `issue_340_fill_null_event_key` | Contributed upstream as Velir PR #341. |
+
+<!-- TODO(handoff): Which of support-fusion-dev, inq-dev, client-key-macro and issue_340_fill_null_event_key can be deleted? Was client-key-macro meant to go upstream? -->
+
+### Syncing with upstream
+```sh
+git remote add upstream https://github.com/Velir/dbt-ga4.git   # once
+git fetch upstream
+git switch support-fusion
+git merge upstream/main          # resolve conflicts and keep the Fusion syntax changes
+uv sync && uv run pytest unit_tests   # needs a BigQuery project, see unit_tests/README.md
+```
+Then test the change in inquirer-dbt: run `dbt deps` and build the GA4 models in a dev or CI schema. Check the `velir_override/` copies against the changed upstream models.
+
+### Releasing a change to inquirer-dbt
+There are no tags yet. The recommended process:
+1. Merge into `support-fusion`.
+2. Tag the commit, e.g. `v6.1.0-inq.1`.
+3. Set `revision:` in `inquirer-dbt/packages.yml` to the tag.
+4. Run `dbt deps` and commit `package-lock.yml` in an inquirer-dbt PR. Its CI job builds the change.
+
+Pinning to a tag is the recommended practice going forward.
+
+---
+
 # GA4 DBT Package 
 
 This [dbt](https://www.getdbt.com/) package connects to an exported GA4 dataset and provides useful transformations as well as report-ready dimensional models that can be used to build reports.
