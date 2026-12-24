@@ -1,6 +1,4 @@
 
-> Upstream Velir backlog. Not maintained in this fork.
-
 # TODO
 
 - It may be overly expensive to scan ALL events looking for first/last occurances of user's event parameters. We can move data from 1st & last session into a new table and scan that table instead. 
